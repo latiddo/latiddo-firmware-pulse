@@ -1,0 +1,22 @@
+# Compilación de Arduino
+build/
+LatiddoPulse/build/
+*.bin
+*.elf
+*.map
+# Vista previa del portal (tools/preview-portal.py)
+preview/
+__pycache__/
+*.pyc
+# Lo que nunca va al repositorio
+*.log
+*.bak*
+.env
+.env.*
+release-site/
+release-stage/
+wrangler.jsonc
+.wrangler/
+CLAUDE.md
+AGENTS.md
+.vscode/

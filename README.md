@@ -222,5 +222,5 @@ identificar productos o servicios tuyos.
 
 - [latiddo-puente](https://github.com/latiddo/latiddo-puente): el puente del PC (Claude Code, Pulse y
   Latiddo).
-- [latiddo-firmware-asistente-ia](https://github.com/latiddo/latiddo-firmware-asistente-ia): el firmware del compañero
+- [latiddo-asistente-ia](https://github.com/latiddo/latiddo-asistente-ia): el firmware del compañero
   de escritorio Latiddo.

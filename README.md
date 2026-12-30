@@ -5,14 +5,14 @@
   <img alt="Latiddo Pulse · Tu mesa tiene pulso." src="docs/banner-claro.png" width="100%">
 </picture>
 
-[![versión 3.18.0](https://img.shields.io/badge/versi%C3%B3n-v3.18.0-FFB000?labelColor=0c0e1a)](https://releases.latiddo.com/pulse/latest.json)
+[![versión 3.19.0](https://img.shields.io/badge/versi%C3%B3n-v3.19.0-FFB000?labelColor=0c0e1a)](https://releases.latiddo.com/pulse/latest.json)
 [![licencia PolyForm NC 1.0.0](https://img.shields.io/badge/licencia-PolyForm%20NC%201.0.0-E69500?labelColor=0c0e1a)](LICENSE)
 [![placas: SmallTV Pro · ESP32 4 MB](https://img.shields.io/badge/placas-SmallTV%20Pro%20%C2%B7%20ESP32%204%20MB-7df0ff?labelColor=0c0e1a)](#placas)
 [![secretos: gitleaks](https://img.shields.io/badge/secretos-gitleaks-a59b88?labelColor=0c0e1a)](.github/workflows/gitleaks.yml)
 
 [English](README.en.md)
 
-**Firmware gratuito · versión 3.18.0.** Una pantalla pequeña para tu mesa: cuánto te queda de Claude, qué
+**Firmware gratuito · versión 3.19.0.** Una pantalla pequeña para tu mesa: cuánto te queda de Claude, qué
 pasa en casa y cómo va tu cripto, sin abrir nada. Funciona en una GeekMagic SmallTV Pro o en un ESP32 con
 pantalla que montas tú.
 
@@ -54,8 +54,8 @@ Si prefieres compilarlo tú, sigue en [Compilar](#compilar).
 
 ## Este repositorio
 
-Este repositorio es el código del firmware de la versión **3.18.0**: el mismo de los binarios publicados,
-con **cambios solo cosméticos** (las cabeceras de copyright). Por eso, y porque la compilación incrusta
+Este repositorio es el código del firmware de la versión **3.19.0**: el mismo de los binarios publicados,
+sin cambios. Aun así, como la compilación incrusta
 la fecha y la hora, **los binarios que compiles no serán idénticos byte a byte a los publicados**.
 
 > [!NOTE]
@@ -82,6 +82,7 @@ local; ☁️/🏠 si depende del servidor que configures.
 | ☁️ `releases.latiddo.com` | Al comprobar si hay actualizaciones (el Pulse y el navegador que abre el portal) | Una petición GET de `latest.json`, y del binario si actualizas |
 | ☁️ `pool.ntp.org` y `time.nist.gov` | Al conectarse | Una petición de hora (NTP) |
 | ☁️ `data-api.binance.vision`, `api.coingecko.com`, `www.alphavantage.co` y `query1.finance.yahoo.com` (Yahoo Finance, API no oficial) | Solo si configuras cotizaciones o gráficas | Los símbolos que eliges; a Alpha Vantage, tu clave |
+| ☁️ `open.er-api.com` (ExchangeRate-API), `cdn.jsdelivr.net` y `latest.currency-api.pages.dev` (currency-api, si falla la primera), y `dolarapi.com` y sus subdominios por país (DolarApi) | Solo si añades filas de divisa al Ticker | La moneda base de cada fila, o el tipo de cotización en DolarApi |
 | 🏠 Home Assistant (en tu red) | Solo si lo configuras | Nada: es Home Assistant quien le manda las imágenes y los avisos al Pulse por tu red. |
 
 Las imágenes las manda la integración [geekmagic-hacs](https://github.com/adrienbrault/geekmagic-hacs) de
@@ -118,7 +119,7 @@ Los binarios oficiales están en `https://releases.latiddo.com/pulse/` (SmallTV 
 
 ## Compilar
 
-Versiones exactas con las que se compiló la 3.18.0:
+Versiones exactas con las que se compiló la 3.19.0:
 
 | Pieza | Versión |
 |---|---|

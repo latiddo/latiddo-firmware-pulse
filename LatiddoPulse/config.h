@@ -7,7 +7,7 @@
 #include "cc_core.h"   // estado de Claude Code (hooks): C++ puro, probado en el PC
 
 // Identificación en la red (también en /api/status, sin autenticación: nada sensible)
-const char* FW_VERSION  = "3.18.0";
+const char* FW_VERSION  = "3.19.0";
 
 // Marca de placa: para qué placa está hecho este firmware ("board" en /api/status). /update
 // rechaza un .bin con la marca de otra placa (otaTagFeed en portal.h). Por defecto la SmallTV

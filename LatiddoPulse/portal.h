@@ -188,6 +188,7 @@ html[data-i18n-wait] body{visibility:hidden}
 .setup code{padding:2px 6px;border-radius:6px;background:var(--panel);border:1px solid var(--line2);color:var(--accent);font-size:12px;overflow-wrap:anywhere;word-break:break-all}
 .tk-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
 .tk-row .select,.tk-row .field{padding:0 10px}
+.tk-item.fx{border:1px solid #35D07F;border-radius:16px;background:rgba(53,208,127,.07);padding:8px;margin:4px 0 14px}.tk-item.fx .tk-row{margin-bottom:6px}.tk-item.fx .tk-fx{margin-bottom:0}.tk-fx .pair{margin-bottom:0;gap:4px}.tk-fx .pair>span:not(.dd){font-size:10px}
 .tk-keyrow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}
 .tk-warn{padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--panel2);color:var(--text);font-size:13px;font-weight:700}
 .tk-check{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px}
@@ -269,7 +270,7 @@ input:checked+.slider:before{transform:translateX(20px);background:#241800}
 .city-option-coords{font-size:11px;color:var(--muted2)}
 @media(max-width:600px){.grid2{grid-template-columns:1fr}.primary-tabs{gap:2px}.main-tab{min-width:72px;padding:8px 10px;font-size:13px}
   .topbar-inner{column-gap:10px}.lang-sel button{min-width:30px;padding:0 6px}}
-@media(max-width:480px){.topbar-inner{padding:12px 0}
+@media(max-width:480px){.tk-fx{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar-inner{padding:12px 0}
   .primary-tabs{order:3;flex:1 0 100%;margin-left:0}.main-tab{flex:1;min-width:0}
   .lang-sel{margin-left:auto}}
 @media(max-width:300px){.brand .prodName{display:none}}
@@ -996,12 +997,17 @@ input:checked+.slider:before{transform:translateX(20px);background:#241800}
         <div class="section-head">
           <div>
             <div class="eyebrow">Ticker</div>
-            <h2>Crypto and stock prices</h2>
-            <p class="note">Up to 9 rows, 3 per screen: a short touch on the Pulse shows the next page. Crypto: a symbol such as BTC or ETH, or a CoinGecko id such as render-token. Stocks: a symbol such as AAPL (or SAN.MC with Yahoo). The label is an optional short name for the screen.</p>
+            <h2>Crypto, stock and currency prices</h2>
+            <p class="note">Up to 9 rows, 3 per screen: a short touch on the Pulse shows the next page. Crypto: a symbol such as BTC or ETH, or a CoinGecko id such as render-token. Stocks: a symbol such as AAPL (or SAN.MC with Yahoo). Currency: a pair such as EUR/MXN or USD/ARS. The label is an optional short name for the screen.</p>
           </div>
         </div>
         <div id="tkRows"></div>
         <div class="tk-warn hidden" id="tkBad" style="margin-bottom:8px"></div>
+        <div class="tk-warn hidden" id="tkFxBad" style="margin-bottom:8px"></div>
+        <div class="note hidden" id="tkFxHelp" style="margin:0 0 10px">
+          <div>Currency: General works with any two ISO codes and updates once a day. DolarApi has the US dollar in Argentina, Venezuela, Mexico, Chile, Bolivia, Uruguay, Colombia and Brazil, with its type and buy or sell, at most every 3 hours.</div>
+          <div style="margin-top:4px">General: <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener" translate="no">Rates By Exchange Rate API</a> (backup: <a href="https://github.com/fawazahmed0/exchange-api" target="_blank" rel="noopener">currency-api</a>). DolarApi: <a href="https://dolarapi.com" target="_blank" rel="noopener">dolarapi.com</a>.</div>
+        </div>
         <div class="grid2" style="margin-top:8px">
           <label class="pair">
             <span>Crypto currency</span>
@@ -1545,8 +1551,8 @@ const I18N_ES = {
   "Not found on Binance: {c}": "No existe en Binance: {c}",
   "Could not check {c} ({err})": "No se pudo comprobar {c} ({err})",
   "Binance is limiting requests: retrying in {s} s": "Binance limita las peticiones: reintento en {s} s",
-  "Crypto and stock prices": "Precios de criptomonedas y acciones",
-  "Up to 9 rows, 3 per screen: a short touch on the Pulse shows the next page. Crypto: a symbol such as BTC or ETH, or a CoinGecko id such as render-token. Stocks: a symbol such as AAPL (or SAN.MC with Yahoo). The label is an optional short name for the screen.": "Hasta 9 filas, 3 por pantalla: un toque corto en el Pulse pasa a la página siguiente. Cripto: un símbolo como BTC o ETH, o un id de CoinGecko como render-token. Acciones: un símbolo como AAPL (o SAN.MC con Yahoo). La etiqueta es un nombre corto opcional para la pantalla.",
+  "Crypto, stock and currency prices": "Precios de criptomonedas, acciones y divisas",
+  "Up to 9 rows, 3 per screen: a short touch on the Pulse shows the next page. Crypto: a symbol such as BTC or ETH, or a CoinGecko id such as render-token. Stocks: a symbol such as AAPL (or SAN.MC with Yahoo). Currency: a pair such as EUR/MXN or USD/ARS. The label is an optional short name for the screen.": "Hasta 9 filas, 3 por pantalla: un toque corto en el Pulse pasa a la página siguiente. Cripto: un símbolo como BTC o ETH, o un id de CoinGecko como render-token. Acciones: un símbolo como AAPL (o SAN.MC con Yahoo). Divisa: un par como EUR/MXN o USD/ARS. La etiqueta es un nombre corto opcional para la pantalla.",
   "Crypto currency": "Moneda de las cripto",
   "Stock source": "Fuente de las acciones",
   "Alpha Vantage key": "Clave de Alpha Vantage",
@@ -1565,6 +1571,23 @@ const I18N_ES = {
   "Label": "Etiqueta",
   "Crypto": "Cripto",
   "Stock": "Acción",
+  "Source": "Fuente",
+  "Type": "Tipo",
+  "Buy or sell": "Compra o venta",
+  "Sell": "Venta",
+  "Buy": "Compra",
+  "Official": "Oficial",
+  "Official (in force)": "Oficial (en vigor)",
+  "Parallel": "Paralelo",
+  "Wholesale": "Mayorista",
+  "MEP (Bolsa)": "Bolsa (MEP)",
+  "Pair (EUR/MXN)": "Par (EUR/MXN)",
+  "No rate for: {p}": "Sin cotización para: {p}",
+  "Row {n}: {pair} is not a currency pair. Use two different ISO codes, like EUR/MXN.": "Fila {n}: {pair} no es un par de divisas. Usa dos códigos ISO distintos, como EUR/MXN.",
+  "Currency: General works with any two ISO codes and updates once a day. DolarApi has the US dollar in Argentina, Venezuela, Mexico, Chile, Bolivia, Uruguay, Colombia and Brazil, with its type and buy or sell, at most every 3 hours.": "Divisa: General vale para dos códigos ISO cualesquiera y se actualiza una vez al día. DolarApi tiene el dólar en Argentina, Venezuela, México, Chile, Bolivia, Uruguay, Colombia y Brasil, con su tipo y compra o venta, como mucho cada 3 horas.",
+  "(backup:": "(reserva:",
+  "a currency pair must be two different 3-letter codes, like EUR/MXN": "un par de divisas son dos códigos de 3 letras distintos, como EUR/MXN",
+  "DolarApi does not have that pair or type": "DolarApi no tiene ese par o ese tipo",
   "Error saving Ticker": "Error al guardar Ticker",
   "Tick the Yahoo notice to use it": "Marca el aviso de Yahoo para usarla",
   "Ticker saved ✓": "Ticker guardado ✓",
@@ -2904,15 +2927,70 @@ function tkBuildRows() {
       setT(h, 'Page {n}', { n: i / TK_PER_PAGE + 1 });
       $('tkRows').appendChild(h);
     }
+    // Cada fila va en un recuadro; con Divisa se ve (borde ámbar) y junta la fila con sus opciones
+    const box = document.createElement('div');
+    box.className = 'tk-item';
+    box.id = 'tkItem' + i;
     const d = document.createElement('div');
     d.className = 'tk-row';
     d.innerHTML = '<input class="field" id="tkSym' + i + '" maxlength="63" placeholder="' + t('Symbol') + '" autocapitalize="characters">' +
-      '<select class="select" id="tkType' + i + '"><option value="crypto">' + t('Crypto') + '</option><option value="stock">' + t('Stock') + '</option></select>' +
+      '<span class="hidden" id="tkPairBox' + i + '" style="display:block"><select class="select" id="tkPair' + i + '">' +
+        TK_DA.map(p => '<option value="' + p.pair + '">' + p.pair + '</option>').join('') + '</select></span>' +
+      '<select class="select" id="tkType' + i + '"><option value="crypto">' + t('Crypto') + '</option><option value="stock">' + t('Stock') + '</option><option value="fx">' + t('Currency') + '</option></select>' +
       '<input class="field" id="tkLbl' + i + '" maxlength="11" placeholder="' + t('Label') + '">';
-    $('tkRows').appendChild(d);
+    box.appendChild(d);
+    // Divisa: fuente, tipo (DolarApi, según el país) y compra o venta (si la serie da las dos)
+    const f = document.createElement('div');
+    f.className = 'tk-row tk-fx hidden';
+    f.id = 'tkFx' + i;
+    f.innerHTML = '<label class="pair"><span>' + t('Source') + '</span><select class="select" id="tkFxSrc' + i + '">' +
+        '<option value="general">General</option><option value="dolarapi">DolarApi</option></select></label>' +
+      '<label class="pair" id="tkFxKindBox' + i + '"><span>' + t('Type') + '</span><select class="select" id="tkFxKind' + i + '"></select></label>' +
+      '<label class="pair" id="tkFxSideBox' + i + '"><span>' + t('Buy or sell') + '</span><select class="select" id="tkFxSide' + i + '">' +
+        '<option value="sell">' + t('Sell') + '</option><option value="buy">' + t('Buy') + '</option></select></label>';
+    box.appendChild(f);
+    $('tkRows').appendChild(box);
     $('tkSym' + i).addEventListener('input', tkAvShareUpdate);
-    $('tkType' + i).addEventListener('change', tkAvShareUpdate);
+    $('tkType' + i).addEventListener('change', () => { tkFxRow(i); tkAvShareUpdate(); });
+    $('tkFxSrc' + i).addEventListener('change', () => tkFxRow(i));
+    $('tkPair' + i).addEventListener('change', () => tkFxRow(i));
   }
+}
+// Divisas. General: cualquier par de códigos ISO de esta lista (los de open.er-api.com).
+// DolarApi: solo estos pares (base USD) y, por país, sus tipos; sides: la serie da compra y venta.
+const TK_ISO = new Set('AEDAFNALLAMDANGAOAARSAUDAWGAZNBAMBBDBDTBGNBHDBIFBMDBNDBOBBRLBSDBTNBWPBYNBZDCADCDFCHFCLFCLPCNHCNYCOPCRCCUPCVECZKDJFDKKDOPDZDEGPERNETBEURFJDFKPFOKGBPGELGGPGHSGIPGMDGNFGTQGYDHKDHNLHRKHTGHUFIDRILSIMPINRIQDIRRISKJEPJMDJODJPYKESKGSKHRKIDKMFKRWKWDKYDKZTLAKLBPLKRLRDLSLLYDMADMDLMGAMKDMMKMNTMOPMRUMURMVRMWKMXNMYRMZNNADNGNNIONOKNPRNZDOMRPABPENPGKPHPPKRPLNPYGQARRONRSDRUBRWFSARSBDSCRSDGSEKSGDSHPSLESLLSOSSRDSSPSTNSYPSZLTHBTJSTMTTNDTOPTRYTTDTVDTWDTZSUAHUGXUSDUYUUZSVESVNDVUVWSTXAFXCDXCGXDRXOFXPFYERZARZMWZWGZWL'.match(/.../g));
+const TK_DA = [
+  { pair: 'USD/ARS', kinds: [['oficial', 'Official'], ['blue', 'Blue'], ['bolsa', 'MEP (Bolsa)'], ['ccl', 'CCL'], ['mayorista', 'Wholesale']], sides: true },
+  { pair: 'USD/VES', kinds: [['oficial', 'Official (in force)'], ['paralelo', 'Parallel']], sides: false },
+  { pair: 'USD/MXN', kinds: [['fix', 'FIX']], sides: false },
+  { pair: 'USD/CLP', kinds: [], sides: true },
+  { pair: 'USD/BOB', kinds: [['oficial', 'Official']], sides: true },
+  { pair: 'USD/UYU', kinds: [], sides: true },
+  { pair: 'USD/COP', kinds: [['trm', 'TRM']], sides: false },
+  { pair: 'USD/BRL', kinds: [], sides: true },
+];
+// "eur/mxn", "EURMXN" o "EUR-MXN" -> "EUR/MXN"; '' si no son dos códigos de la lista distintos
+function tkFxNorm(s) {
+  const m = String(s || '').toUpperCase().replace(/[\s/-]/g, '').match(/^([A-Z]{3})([A-Z]{3})$/);
+  return m && m[1] !== m[2] && TK_ISO.has(m[1]) && TK_ISO.has(m[2]) ? m[1] + '/' + m[2] : '';
+}
+function tkFxRow(i, kind) {
+  const fx = $('tkType' + i).value === 'fx', da = fx && $('tkFxSrc' + i).value === 'dolarapi';
+  $('tkFx' + i).classList.toggle('hidden', !fx);
+  $('tkItem' + i).classList.toggle('fx', fx);
+  $('tkSym' + i).classList.toggle('hidden', da);
+  $('tkPairBox' + i).classList.toggle('hidden', !da);
+  $('tkSym' + i).placeholder = t(fx ? 'Pair (EUR/MXN)' : 'Symbol');
+  const p = TK_DA.find(x => x.pair === $('tkPair' + i).value) || TK_DA[0];
+  const ks = $('tkFxKind' + i), prev = kind !== undefined ? kind : ks.value;
+  ks.innerHTML = p.kinds.map(([v, n]) => '<option value="' + v + '">' + t(n) + '</option>').join('');
+  if (p.kinds.some(([v]) => v === prev)) ks.value = prev;
+  $('tkFxKindBox' + i).classList.toggle('hidden', !da || p.kinds.length < 2);
+  $('tkFxSideBox' + i).classList.toggle('hidden', !da || !p.sides);
+  let any = false;
+  for (let k = 0; k < TK_MAX; k++) any = any || $('tkType' + k).value === 'fx';
+  $('tkFxHelp').classList.toggle('hidden', !any);
+  tkRenderSource();
 }
 // Más de 3 acciones con Alpha Vantage: cada una cada max(6 h, 24 h × acciones / 12) (como el Pulse)
 function tkAvShareUpdate() {
@@ -2926,7 +3004,12 @@ function tkRenderSource() {
   const yahoo = $('tkSource').value === 'yahoo';
   $('tkYahooBox').classList.toggle('hidden', !yahoo);
   $('tkAvBox').classList.toggle('hidden', yahoo);
-  setT($('tkAttrib'), 'Data: {src}', { src: 'CoinGecko, Alpha Vantage' + (yahoo && $('tkYahooOk').checked ? ', Yahoo Finance' : '') });
+  let er = false, da = false;
+  for (let i = 0; i < TK_MAX && $('tkType' + i); i++) if ($('tkType' + i).value === 'fx') {
+    if ($('tkFxSrc' + i).value === 'dolarapi') da = true; else er = true;
+  }
+  setT($('tkAttrib'), 'Data: {src}', { src: 'CoinGecko, Alpha Vantage' + (yahoo && $('tkYahooOk').checked ? ', Yahoo Finance' : '') +
+                                            (er ? ', ExchangeRate-API' : '') + (da ? ', DolarApi' : '') });
   tkAvShareUpdate();
 }
 function tkRender() {
@@ -2934,10 +3017,18 @@ function tkRender() {
   const rows = (tkCfg && tkCfg.rows) || [];
   for (let i = 0; i < TK_MAX; i++) {
     const r = rows[i] || {};
-    $('tkSym' + i).value = r.symbol || '';
-    $('tkType' + i).value = r.type === 'stock' ? 'stock' : 'crypto';
+    const fx = r.type === 'fx', da = fx && r.fx_src === 'dolarapi';
+    $('tkSym' + i).value = da ? '' : (r.symbol || '');
+    $('tkType' + i).value = r.type === 'stock' || fx ? r.type : 'crypto';
     $('tkLbl' + i).value = r.label || '';
+    $('tkFxSrc' + i).value = da ? 'dolarapi' : 'general';
+    if (da) $('tkPair' + i).value = r.symbol;
+    $('tkFxSide' + i).value = r.fx_side === 'buy' ? 'buy' : 'sell';
+    tkFxRow(i, da ? r.fx_kind : '');
   }
+  const fxBad = rows.filter(r => r.type === 'fx' && r.bad).map(r => r.symbol);
+  $('tkFxBad').classList.toggle('hidden', !fxBad.length);
+  if (fxBad.length) setT($('tkFxBad'), 'No rate for: {p}', { p: [...new Set(fxBad)].join(', ') });
   $('tkCurrency').value = tkCfg && tkCfg.currency === 'usd' ? 'usd' : 'eur';
   $('tkSource').value = tkCfg && tkCfg.source === 'yahoo' ? 'yahoo' : 'alphavantage';
   $('tkYahooOk').checked = !!(tkCfg && tkCfg.yahoo_ok);
@@ -3004,8 +3095,24 @@ async function tkPost(body) {
 async function tkSave() {
   const rows = [];
   for (let i = 0; i < TK_MAX; i++) {
+    const type = $('tkType' + i).value, label = $('tkLbl' + i).value.trim();
+    if (type === 'fx') {
+      const src = $('tkFxSrc' + i).value;
+      if (src === 'dolarapi') {
+        const p = TK_DA.find(x => x.pair === $('tkPair' + i).value);
+        rows.push({ symbol: p.pair, type, label, fx_src: src, fx_kind: p.kinds.length ? $('tkFxKind' + i).value : '',
+                    fx_side: p.sides ? $('tkFxSide' + i).value : 'sell' });
+        continue;
+      }
+      const raw = $('tkSym' + i).value.trim();
+      if (!raw) continue;
+      const pair = tkFxNorm(raw);
+      if (!pair) { toast(t('Row {n}: {pair} is not a currency pair. Use two different ISO codes, like EUR/MXN.', { n: i + 1, pair: raw }), true); return; }
+      rows.push({ symbol: pair, type, label, fx_src: src });
+      continue;
+    }
     const symbol = $('tkSym' + i).value.trim();
-    if (symbol) rows.push({ symbol, type: $('tkType' + i).value, label: $('tkLbl' + i).value.trim() });
+    if (symbol) rows.push({ symbol, type, label });
   }
   const source = $('tkSource').value;
   const yahoo_ok = $('tkYahooOk').checked;

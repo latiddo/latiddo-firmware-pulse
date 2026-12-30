@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (c) 2026 Latiddo (hola@latiddo.com)
 // ============================================================
-// Ticker — cotizaciones de cripto (CoinGecko) y acciones (Alpha Vantage o, si el usuario lo
-// activa, Yahoo Finance en ticker_yahoo.h). Configuración, descargas, pantalla y endpoints.
+// Ticker — cotizaciones de cripto (CoinGecko), acciones (Alpha Vantage o, si el usuario lo
+// activa, Yahoo Finance en ticker_yahoo.h) y divisas (ticker_fx.h: ExchangeRate-API o
+// DolarApi, por fila). Configuración, descargas, pantalla y endpoints.
 // ============================================================
 #pragma once
 #include <NetworkClientSecure.h>
@@ -17,17 +18,20 @@ extern TFT_eSPI tft;
 // ---------------------------------------------------------------- configuración
 const int TK_ROWS     = 9;   // filas como mucho (tk_cfg; la 3.14 lee solo las 3 primeras)
 const int TK_PER_PAGE = 3;   // filas por pantalla: 3 páginas de 3, mismo diseño de 60 px
-enum TickerType : uint8_t { TK_CRYPTO = 0, TK_STOCK = 1 };
+enum TickerType : uint8_t { TK_CRYPTO = 0, TK_STOCK = 1, TK_FX = 2 };   // la 3.18 lee el 2 como acción
 
 struct TickerRow {
   // configuración (Preferences "tk_cfg")
-  char    sym[16];
+  char    sym[16];      // divisa: "EUR/MXN"
   uint8_t type;
   char    label[12];
   char    id[64];       // cripto: id de CoinGecko (tk_cfg "i"; "" = sale de sym, como en la 3.14)
+  uint8_t fxSrc;        // divisa: 0 General, 1 DolarApi (tk_cfg "f")
+  char    fxKind[12];   // divisa, DolarApi: blue, oficial, bolsa... ("" = el único del país; tk_cfg "k")
+  uint8_t fxSide;       // divisa, DolarApi: 0 venta, 1 compra (tk_cfg "d")
   // último dato válido
   bool    has;
-  bool    bad;          // cripto: CoinGecko no conoce el id (en pantalla "ID?")
+  bool    bad;          // cripto: CoinGecko no conoce el id (en pantalla "ID?"); divisa: la fuente no la tiene
   double  price;
   float   chg;          // variación en %
   bool    hasChg;
@@ -35,6 +39,10 @@ struct TickerRow {
   char    name[22];     // nombre largo (cripto: tabla; Yahoo: shortName)
   char    day[11];      // Alpha Vantage: "latest trading day" (YYYY-MM-DD)
   uint8_t src;          // 0 CoinGecko, 1 Alpha Vantage, 2 Yahoo
+  uint8_t fxFrom;       // divisa: 0 open.er-api.com, 1 currency-api (reserva), 2 DolarApi
+  uint32_t fxUpd;       // divisa: epoch de la actualización que da la fuente
+  uint32_t fxDay;       // divisa: ese día (YYYYMMDD) tal como lo da la fuente
+  uint32_t fxNext;      // divisa: epoch a partir del cual se puede volver a pedir
   // planificación
   unsigned long tryMs;  // millis() del último intento (acciones)
   uint32_t avFetched;   // epoch de la última respuesta buena de Alpha Vantage
@@ -50,11 +58,12 @@ bool     tk_yahoo_ok  = false;   // el usuario aceptó el aviso de Yahoo
 char     tk_key[48]   = "";      // clave de Alpha Vantage: nunca sale por ningún endpoint
 
 // Diagnóstico (/api/status)
-unsigned long tk_crypto_ok_ms = 0, tk_stock_ok_ms = 0, tk_crypto_try_ms = 0;
+unsigned long tk_crypto_ok_ms = 0, tk_stock_ok_ms = 0, tk_crypto_try_ms = 0, tk_fx_ok_ms = 0;
 uint32_t      tk_last_ok_epoch = 0;          // hora de la última actualización (cabecera)
 const char*   tk_err_crypto = "";
 const char*   tk_err_av     = "";
 const char*   tk_err_yahoo  = "";
+const char*   tk_err_fx     = "";
 int           tk_tls_heap   = -1;            // heap que ocupó la última conexión HTTPS (bytes)
 uint32_t      tk_av_day     = 0;             // YYYYMMDD local del contador
 uint8_t       tk_av_count   = 0;             // peticiones a Alpha Vantage ese día
@@ -132,12 +141,17 @@ static bool tkKeyValid(const char* k) {
 
 bool tkUsesYahoo() { return tk_src == 1 && tk_yahoo_ok; }
 
+static void tkFmtNum(double v, int dec, char* out, size_t n);
+static void tkMarkOk();
+#include "ticker_fx.h"      // divisas: General (ExchangeRate-API) y DolarApi
+
 // ---------------------------------------------------------------- Preferences
 struct TkAvSaved { char sym[16]; double price; float chg; bool hasChg; char day[11]; char cur[5]; };
 
 static void tkRowReset(TickerRow& r) {
   r.has = false; r.bad = false; r.hasChg = false; r.price = 0; r.chg = 0; r.cur[0] = r.name[0] = r.day[0] = '\0';
   r.tryMs = 0; r.avFetched = 0; r.src = 0;
+  r.fxFrom = 0; r.fxUpd = 0; r.fxDay = 0; r.fxNext = 0;
 }
 
 // Moneda de una acción de Alpha Vantage por el sufijo del símbolo ("" si no se sabe)
@@ -179,17 +193,24 @@ void tickerLoadPrefs() {
     for (JsonObject o : doc.as<JsonArray>()) {
       if (tk_n >= TK_ROWS) break;
       TickerRow& r = tk_rows[tk_n];
-      tkClean(o["s"] | "", r.sym, sizeof(r.sym), false);
+      int t = o["t"] | 0;
+      r.type = t == 2 ? TK_FX : (t ? TK_STOCK : TK_CRYPTO);
+      if (r.type == TK_FX) tkFxNorm(o["s"] | "", r.sym, sizeof(r.sym));
+      else tkClean(o["s"] | "", r.sym, sizeof(r.sym), false);
       if (!r.sym[0]) continue;
-      r.type = (o["t"] | 0) ? TK_STOCK : TK_CRYPTO;
       r.id[0] = '\0';
       if (r.type == TK_CRYPTO) tkIdClean(o["i"] | "", r.id, sizeof(r.id));   // sin "i": como hoy, desde "s"
+      r.fxSrc = (o["f"] | 0) ? TKFX_DOLARAPI : TKFX_GENERAL;
+      tkFxKindClean(o["k"] | "", r.fxKind, sizeof(r.fxKind));
+      r.fxSide = (o["d"] | 0) ? 1 : 0;
+      if (r.type == TK_FX && r.fxSrc == TKFX_DOLARAPI && tkDaFind(r.sym, r.fxKind) < 0) continue;
       tkClean(o["l"] | "", r.label, sizeof(r.label), true);
       tkRowReset(r);
       tk_n++;
     }
   }
   for (int i = 0; i < tk_n; i++) if (tk_rows[i].type == TK_STOCK && tk_src == 0) tkLoadAvSaved(i);
+  for (int i = 0; i < tk_n; i++) if (tk_rows[i].type == TK_FX) tkFxLoadSaved(i);
 }
 
 static void tkSaveCfg() {
@@ -199,6 +220,11 @@ static void tkSaveCfg() {
     JsonObject o = a.add<JsonObject>();
     o["s"] = tk_rows[i].sym; o["t"] = tk_rows[i].type; o["l"] = tk_rows[i].label;
     if (tk_rows[i].type == TK_CRYPTO && tk_rows[i].id[0]) o["i"] = tk_rows[i].id;   // la 3.14 lo ignora
+    if (tk_rows[i].type == TK_FX) {
+      if (tk_rows[i].fxSrc) o["f"] = 1;
+      if (tk_rows[i].fxKind[0]) o["k"] = tk_rows[i].fxKind;
+      if (tk_rows[i].fxSide) o["d"] = 1;
+    }
   }
   String s; serializeJson(doc, s);
   prefs.putString("tk_cfg", s);
@@ -345,6 +371,7 @@ static bool tkFetchOne() {
   if (hasCrypto && (!tk_crypto_try_ms || millis() - tk_crypto_try_ms >= TK_CRYPTO_MS)) {
     tk_last_req_ms = millis(); tkFetchCrypto(); return true;
   }
+  if (tkFxFetchOne()) { tk_last_req_ms = millis(); return true; }
   if (tk_src == 0) {
     if (!tk_key[0]) { for (int i = 0; i < tk_n; i++) if (tk_rows[i].type == TK_STOCK) { tk_err_av = "no_key"; break; } return false; }
     if (!tkTimeValid()) return false;              // la regla de 6 h necesita la hora (NTP)
@@ -359,10 +386,8 @@ static bool tkFetchOne() {
 }
 
 // ---------------------------------------------------------------- formato
-// Miles con punto y decimales con coma (estilo español). Decimales: 0 desde 10.000, 2 desde 1
-// y 4 por debajo de 1 (para que 0,18 no salga como 0).
-static void tkFmtPrice(double v, char* out, size_t n) {
-  int dec = fabs(v) >= 10000 ? 0 : (fabs(v) >= 1 ? 2 : 4);
+// Miles con punto y decimales con coma (estilo español), con dec decimales
+static void tkFmtNum(double v, int dec, char* out, size_t n) {
   char raw[32]; snprintf(raw, sizeof(raw), "%.*f", dec, fabs(v));
   char* dot = strchr(raw, '.');
   size_t intLen = dot ? (size_t)(dot - raw) : strlen(raw);
@@ -378,6 +403,11 @@ static void tkFmtPrice(double v, char* out, size_t n) {
     for (const char* p = dot + 1; *p && k + 1 < n; p++) out[k++] = *p;
   }
   out[k] = '\0';
+}
+// Cripto y acciones: 0 decimales desde 10.000, 2 desde 1 y 4 por debajo de 1 (para que 0,18 no
+// salga como 0). Las divisas tienen su regla (tkFmtFx).
+static void tkFmtPrice(double v, char* out, size_t n) {
+  tkFmtNum(v, fabs(v) >= 10000 ? 0 : (fabs(v) >= 1 ? 2 : 4), out, n);
 }
 static void tkFmtPct(float v, char* out, size_t n) {
   char raw[16]; snprintf(raw, sizeof(raw), "%.2f", fabsf(v));
@@ -431,6 +461,22 @@ static void tkView(int i, TkView& v) {
   if (r.name[0])       strlcpy(v.sub, r.name, sizeof(v.sub));
   else if (r.label[0]) { size_t k = 0; for (const char* p = r.sym; *p && k + 1 < sizeof(v.sub); p++) v.sub[k++] = toupper((unsigned char)*p); }
   if (r.type == TK_CRYPTO && r.bad) { strlcpy(v.price, "ID?", sizeof(v.price)); return; }
+  if (r.type == TK_FX) {
+    // Arriba el par (o la etiqueta, y entonces el par abajo); abajo el tipo de DolarApi
+    char kind[sizeof(v.sub)]; tkFxSub(r, kind, sizeof(kind));
+    if (kind[0]) {
+      if (r.label[0]) { strlcat(v.sub, " ", sizeof(v.sub)); strlcat(v.sub, kind, sizeof(v.sub)); }
+      else strlcpy(v.sub, kind, sizeof(v.sub));
+    }
+    if (r.bad) { strlcpy(v.price, "N/A", sizeof(v.price)); return; }
+    if (!r.has) { strlcpy(v.price, "--", sizeof(v.price)); return; }
+    tkFxMark(r, v.mark, sizeof(v.mark));
+    tkFmtFx(r.price, v.price, sizeof(v.price));
+    strlcpy(v.cur, r.cur, sizeof(v.cur));
+    // cambio frente a hace ~24 h, como las cripto (sin referencia de al menos 20 h: nada)
+    if (r.hasChg) { tkFmtPct(r.chg, v.pct, sizeof(v.pct)); v.dir = r.chg > 0.0049f ? 1 : (r.chg < -0.0049f ? -1 : 0); }
+    return;
+  }
   if (!r.has) { strlcpy(v.price, "--", sizeof(v.price)); return; }
   if (r.src == 1) tkFmtClose(r.day, v.mark, sizeof(v.mark)); else strlcpy(v.mark, "live", sizeof(v.mark));
   tkFmtPrice(r.price, v.price, sizeof(v.price));
@@ -534,24 +580,52 @@ static void tkDrawRow(int slot, int onPage, const TkView& v) {
   }
 }
 
-// Pie con las fuentes en uso. Si en Font 1 no cabe en maxW px (220 sin páginas: x 10..230),
-// versión corta: "AlphaVantage" y "Yahoo"; y si aun así no, recortado con ".".
-static void tkFooterText(char* out, size_t n, int maxW) {
-  bool c = false, s = false;
-  for (int i = 0; i < tk_n; i++) { c |= tk_rows[i].type == TK_CRYPTO; s |= tk_rows[i].type == TK_STOCK; }
-  if (!c && !s) { out[0] = '\0'; return; }
-  for (int shortNames = 0; shortNames < 2; shortNames++) {
-    strlcpy(out, "Data:", n);
-    if (c) strlcat(out, " CoinGecko", n);
-    if (s) {
-      if (c) strlcat(out, ",", n);
-      if (tkUsesYahoo()) strlcat(out, shortNames ? " Yahoo" : " Yahoo Finance", n);
-      else               strlcat(out, shortNames ? " AlphaVantage" : " Alpha Vantage", n);
-    }
-    tft.setTextFont(1);
-    if (tft.textWidth(out) <= maxW) return;
+// Texto del pie con estas fuentes en maxW px (w: ancho de un texto en Font 1). Solo
+// ExchangeRate-API: "Rates by ExchangeRate-API". Si no: "Data: " y los nombres; si no cabe,
+// nombres cortos ("AlphaVantage", "Yahoo", "ER-API"); luego "AV" por AlphaVantage; luego sin
+// "Data: "; y, si aun así no cabe (CoinGecko + currency-api + DolarApi con "1/3"),
+// "currency" por currency-api. CoinGecko (su plan gratis pide citarlo con su nombre), ER-API
+// y DolarApi nunca se recortan.
+static void tkFooterCompose(char* out, size_t n, int maxW, int (*w)(const char*),
+                            bool c, bool s, bool yahoo, bool er, bool ca, bool da) {
+  out[0] = '\0';
+  if (!c && !s && !er && !ca && !da) return;
+  if (er && !c && !s && !ca && !da) { strlcpy(out, "Rates by ExchangeRate-API", n); return; }   // 150 px: siempre cabe
+  for (int level = 0; level < 5; level++) {
+    const bool shortN = level >= 1, av = level >= 2, prefix = level <= 2, cur = level >= 4;
+    out[0] = '\0';
+    bool first = true;
+    if (prefix) strlcpy(out, "Data:", n);
+    auto add = [&](const char* name) {
+      if (out[0]) strlcat(out, first ? " " : ", ", n);
+      strlcat(out, name, n); first = false;
+    };
+    if (c) add("CoinGecko");
+    if (s) add(yahoo ? (shortN ? "Yahoo" : "Yahoo Finance") : (av ? "AV" : (shortN ? "AlphaVantage" : "Alpha Vantage")));
+    if (er) add(shortN ? "ER-API" : "ExchangeRate-API");
+    if (ca) add(cur ? "currency" : "currency-api");
+    if (da) add("DolarApi");
+    if (w(out) <= maxW) return;
   }
-  tkFitDot(out, maxW);
+  // No pasa (en una página hay como mucho 3 fuentes): se queda el más corto, entero
+}
+
+// Pie con las fuentes de las filas de la página visible (con 3 filas o menos, todas). Divisas:
+// la fuente de la que vino el dato de cada fila. maxW: 220 px sin páginas (x 10..230); con
+// "1/3" a la derecha, 194.
+static int tkFooterW(const char* t) { return tft.textWidth(t); }
+static void tkFooterText(char* out, size_t n, int maxW) {
+  bool c = false, s = false, er = false, ca = false, da = false;
+  const int a = tk_page * TK_PER_PAGE, b = min(tk_n, a + TK_PER_PAGE);
+  for (int i = a; i < b; i++) {
+    const TickerRow& r = tk_rows[i];
+    c |= r.type == TK_CRYPTO; s |= r.type == TK_STOCK;
+    if (r.type != TK_FX) continue;
+    uint8_t f = r.has ? r.fxFrom : (r.fxSrc == TKFX_DOLARAPI ? TKFX_FROM_DA : TKFX_FROM_ER);
+    er |= f == TKFX_FROM_ER; ca |= f == TKFX_FROM_CA; da |= f == TKFX_FROM_DA;
+  }
+  tft.setTextFont(1);
+  tkFooterCompose(out, n, maxW, tkFooterW, c, s, tkUsesYahoo(), er, ca, da);
 }
 
 // Pie: fuentes a la izquierda y, con más de 3 filas, la página ("1/3") a la derecha
@@ -662,9 +736,15 @@ static void tkConfigJson(String& j) {
     JsonObject o = rows.add<JsonObject>();
     // cripto con id propio (no de la tabla): el portal ve el id entero, aunque pase de 15
     o["symbol"] = (r.type == TK_CRYPTO && r.id[0] && !tkCoin(r.sym)) ? r.id : r.sym;
-    o["type"]   = r.type == TK_STOCK ? "stock" : "crypto";
+    o["type"]   = r.type == TK_STOCK ? "stock" : (r.type == TK_FX ? "fx" : "crypto");
     o["label"]  = r.label;
-    if (r.type == TK_CRYPTO) o["bad"] = r.bad;
+    if (r.type == TK_CRYPTO || r.type == TK_FX) o["bad"] = r.bad;
+    if (r.type == TK_FX) {
+      o["fx_src"]  = r.fxSrc == TKFX_DOLARAPI ? "dolarapi" : "general";
+      o["fx_kind"] = r.fxKind;
+      o["fx_side"] = r.fxSide ? "buy" : "sell";
+      if (r.has) { o["fx_value"] = r.price; o["fx_updated"] = r.fxUpd; }
+    }
   }
   doc["currency"]  = tk_usd ? "usd" : "eur";
   doc["source"]    = tk_src ? "yahoo" : "alphavantage";
@@ -682,7 +762,9 @@ void handleTickerConfig() {
   server.send(200, "application/json", j);
 }
 
-// POST /ticker-save {rows:[{symbol,type,label}], currency, source, yahoo_ok, key?, clear_key?}
+// POST /ticker-save {rows:[{symbol,type,label[,fx_src,fx_kind,fx_side]}], currency, source, yahoo_ok, key?, clear_key?}
+// type: crypto, stock o fx (divisa: symbol "EUR/MXN"; fx_src general o dolarapi; con DolarApi,
+// fx_kind y fx_side sell/buy). Un par no válido o que DolarApi no tiene: 400 sin guardar nada.
 // Todos los campos son opcionales; "key" vacío no cambia la clave guardada. Si hay cripto
 // nuevas, las comprueba con UNA petición a CoinGecko (la misma de cada 5 min, que deja los
 // precios) y responde unknown:[ids] y check:"" o el error de esa petición.
@@ -696,6 +778,20 @@ void handleTickerSave() {
     if (!tkKeyValid(doc["key"])) {
       server.send(400, "application/json", "{\"ok\":false,\"error\":\"the key must be 8-47 letters and digits\"}");
       return;
+    }
+  }
+  // Divisas: se comprueban todas antes de cambiar nada
+  if (doc["rows"].is<JsonArray>()) {
+    int n = 0;
+    for (JsonObject o : doc["rows"].as<JsonArray>()) {
+      if (n++ >= TK_ROWS) break;
+      if (strcmp(o["type"] | "", "fx") != 0) continue;
+      char pair[8]; tkFxNorm(o["symbol"] | "", pair, sizeof(pair));
+      if (!pair[0]) { server.send(400, "application/json", "{\"ok\":false,\"error\":\"a currency pair must be two different 3-letter codes, like EUR/MXN\"}"); return; }
+      char kind[12]; tkFxKindClean(o["fx_kind"] | "", kind, sizeof(kind));
+      if (strcmp(o["fx_src"] | "general", "dolarapi") == 0 && tkDaFind(pair, kind) < 0) {
+        server.send(400, "application/json", "{\"ok\":false,\"error\":\"DolarApi does not have that pair or type\"}"); return;
+      }
     }
   }
   bool newSrcYahoo = doc["source"].is<const char*>() ? strcmp(doc["source"], "yahoo") == 0 : tk_src == 1;
@@ -740,11 +836,22 @@ void handleTickerSave() {
       if (tk_n >= TK_ROWS) break;
       TickerRow r = {};
       char full[64];                              // el texto entero: un id puede pasar de 15
-      tkClean(o["symbol"] | "", full, sizeof(full), false);
+      const char* ty = o["type"] | "crypto";
+      r.type = strcmp(ty, "stock") == 0 ? TK_STOCK : (strcmp(ty, "fx") == 0 ? TK_FX : TK_CRYPTO);
+      if (r.type == TK_FX) tkFxNorm(o["symbol"] | "", full, sizeof(full));
+      else tkClean(o["symbol"] | "", full, sizeof(full), false);
       strlcpy(r.sym, full, sizeof(r.sym));
       if (!r.sym[0]) continue;
-      r.type = strcmp(o["type"] | "crypto", "stock") == 0 ? TK_STOCK : TK_CRYPTO;
       if (r.type == TK_CRYPTO) tkIdFrom(full, r.id, sizeof(r.id));
+      if (r.type == TK_FX) {
+        r.fxSrc = strcmp(o["fx_src"] | "general", "dolarapi") == 0 ? TKFX_DOLARAPI : TKFX_GENERAL;
+        if (r.fxSrc == TKFX_DOLARAPI) {
+          tkFxKindClean(o["fx_kind"] | "", r.fxKind, sizeof(r.fxKind));
+          int se = tkDaFind(r.sym, r.fxKind);
+          if (!r.fxKind[0] && se >= 0) strlcpy(r.fxKind, TK_DA[se].kind, sizeof(r.fxKind));   // el único del país
+          r.fxSide = tkDaHasSides(se) && strcmp(o["fx_side"] | "sell", "buy") == 0 ? 1 : 0;
+        }
+      }
       tkClean(o["label"] | "", r.label, sizeof(r.label), true);
       tkRowReset(r);
       // misma fila (cripto: mismo id; acción: mismo símbolo): conserva su último dato
@@ -753,6 +860,8 @@ void handleTickerSave() {
       for (int k = 0; k < oldN && !same; k++) {
         if (old[k].type != r.type) continue;
         if (r.type == TK_CRYPTO) { tkCoinId(old[k], idOld, sizeof(idOld)); same = strcmp(idOld, r.id) == 0; }
+        else if (r.type == TK_FX) same = strcmp(old[k].sym, r.sym) == 0 && old[k].fxSrc == r.fxSrc &&
+                                         strcmp(old[k].fxKind, r.fxKind) == 0 && old[k].fxSide == r.fxSide;
         else same = strcasecmp(old[k].sym, r.sym) == 0;
         if (same) {
           TickerRow nw = r;
@@ -764,6 +873,11 @@ void handleTickerSave() {
       tk_rows[tk_n++] = r;
     }
     tkSaveCfg();
+    tkFxHistMove(old, oldN);                      // el historial del cambio en 24 h va con su fila
+    // Divisas: el último dato va con la posición de la fila ("tk_fx<i>"); una fila nueva o movida
+    // vuelve a guardarlo en su sitio (y una nueva se pide en la siguiente vuelta)
+    for (int i = 0; i < tk_n; i++) if (tk_rows[i].type == TK_FX && tk_rows[i].has) tkFxSave(i);
+    for (int i = 0; i < tk_n; i++) if (tk_rows[i].type == TK_FX && !tk_rows[i].has) tkFxLoadSaved(i);
     if (newCrypto) {
       // Una sola petición: comprueba los ids y trae los precios (tkFetchCrypto marca r.bad)
       tk_last_req_ms = millis();
@@ -802,6 +916,32 @@ void tickerStatusJson(String& json) {
   json += "\"ticker_err_crypto\":\"" + String(tk_err_crypto) + "\",";
   json += "\"ticker_err_av\":\""     + String(tk_err_av) + "\",";
   json += "\"ticker_err_yahoo\":\""  + String(tk_err_yahoo) + "\",";
+  json += "\"ticker_err_fx\":\""     + String(tk_err_fx) + "\",";
+  json += "\"ticker_fx_s\":"       + String(tk_fx_ok_ms ? (long)((millis() - tk_fx_ok_ms) / 1000UL) : -1L) + ",";
+  // Divisas: valor actual, referencia del cambio en 24 h (valor y hora, epoch) y el cambio.
+  json += "\"ticker_fx\":[";
+  {
+    bool first = true;
+    TkFxHist& h = tk_fxh;
+    char num[24];
+    for (int i = 0; i < tk_n; i++) {
+      const TickerRow& r = tk_rows[i];
+      if (r.type != TK_FX) continue;
+      tkFxHistLoad(i, h);
+      const int k = r.has ? tkFxRefIdx(h, r.fxUpd) : -1;
+      if (!first) json += ",";
+      first = false;
+      json += "{\"row\":" + String(i + 1) + ",\"pair\":\"" + String(r.sym) + "\",\"kind\":\"" + String(r.fxKind) +
+              "\",\"side\":\"" + String(r.fxSide ? "buy" : "sell") + "\",";
+      snprintf(num, sizeof(num), "%.6g", r.has ? r.price : 0.0);
+      json += "\"value\":" + String(r.has ? num : "null") + ",\"updated\":" + String(r.has ? (long)r.fxUpd : 0L) + ",";
+      snprintf(num, sizeof(num), "%.6g", k >= 0 ? h.p[k].v : 0.0);
+      json += "\"ref_value\":" + String(k >= 0 ? num : "null") + ",\"ref_time\":" + String(k >= 0 ? (long)h.p[k].t : 0L) + ",";
+      snprintf(num, sizeof(num), "%.4f", r.chg);
+      json += "\"change_pct\":" + String(r.hasChg ? num : "null") + ",\"history\":" + String(h.n) + "}";
+    }
+  }
+  json += "],";
   json += "\"ticker_av_today\":"   + String(tkToday() == tk_av_day ? tk_av_count : 0) + ",";
   json += "\"ticker_tls_heap\":"   + String(tk_tls_heap) + ",";
   json += "\"ticker_bad_ids\":[";

@@ -1,7 +1,7 @@
 // Configuración de TFT_eSPI (https://github.com/Bodmer/TFT_eSPI, 2.5.43) para Latiddo Pulse: pantalla
 // ST7789 240x240 de la GeekMagic SmallTV Pro y de la placa esp32-4mb (los mismos pines).
 // Cópiala encima de <carpeta de bibliotecas de Arduino>/TFT_eSPI/User_Setup.h antes de compilar.
-// Es la misma con la que se compiló la 3.18.0 publicada. Solo son valores #define.
+// Es la misma con la que se compiló la 3.19.0 publicada. Solo son valores #define.
 #define USER_SETUP_INFO "User_Setup"
 
 // Driver
